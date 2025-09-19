@@ -1,0 +1,727 @@
+{
+  "name": "Social_Media_Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1A1Nmg58RBv969MqOIrvTWFlKbkgiKZBE",
+          "mode": "list",
+          "cachedResultName": "Product_images",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1A1Nmg58RBv969MqOIrvTWFlKbkgiKZBE"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        -560
+      ],
+      "id": "a6622083-d0bf-4d19-ac94-6483bb7e634f",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "sJQdyi6KBJuEPugK",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-pro",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-pro"
+        },
+        "text": "You are an image analysis assistant. Analyze the given image carefully and provide a structured JSON output with the following fields:\n\n{\n  \"objects\": [\"list of main objects or items visible in the image\"],\n  \"subject\": \"the main subject or product of the image\",\n  \"colors\": [\"primary and secondary colors present\"],\n  \"background\": \"description of the background or setting\",\n  \"style\": \"the style of the image (e.g. professional photo, selfie, product shot, illustration, etc.)\",\n  \"mood\": \"the mood or feeling conveyed by the image\",\n  \"possible_use_cases\": [\"possible purposes of the image, e.g. advertisement, social media post, product showcase, art, etc.\"]\n}\n\nMake the response concise, factual, and machine-readable. Do not generate captions or hashtags here, just the structured description.\n\nReturn only valid JSON. \nDo not include explanations, markdown formatting, or code fences.",
+        "inputType": "binary",
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -560
+      ],
+      "id": "3d0c332a-f6f7-48ab-bfa0-d9c8c7d6b10c",
+      "name": "Analyze image",
+      "retryOnFail": false,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "zjKI9xCNFxzCZ2SQ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a social media assistant.  \nI will provide you with structured JSON describing an image.  \nYour task is to generate exactly:\n\n1. One short, catchy caption (max 20 words).  \n2. Five trending hashtags relevant to the image.  \n\nReturn only valid JSON. Do not include explanations, text outside JSON, or code fences.\n\nFormat:\n{\n  \"caption\": \"your caption here\",\n  \"hashtags\": [\"#tag1\", \"#tag2\", \"#tag3\", \"#tag4\", \"#tag5\"]\n}\n\nHere is the image description:\nobjects:{{ $json.output.objects }}\nsubject:{{ $json.output.subject }}\nColor:{{ $json.output.colors }}\nbackground:{{ $json.output.background }}\nstyle:{{ $json.output.style }}\nmood:{{ $json.output.mood }}\npossible_use_cases:{{ $json.output.possible_use_cases }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -624
+      ],
+      "id": "eea30874-a4da-458c-bb39-19bf306fb685",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "zjKI9xCNFxzCZ2SQ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Output_Cleaner').item.json.output.caption }}\n\n{{ $('Output_Cleaner').item.json.output.hashtags }}",
+        "additionalFields": {
+          "attachments": "={{ $json.media_id_string }}"
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [
+        2592,
+        -720
+      ],
+      "id": "01308a79-aead-4b1e-ad7e-52a26d0cd776",
+      "name": "Create Tweet",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "LEEVlnrNRYmBi7cB",
+          "name": "X account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "# Social Media Bot: AI Captioning, Approval & Auto-Tweet\n\nThis n8n template demonstrates a complete AI-assisted social media workflow. It automatically generates captions and hashtags for product images, allows human approval through Telegram, and posts approved content to Twitter.\n\n## How it works\n\n**Trigger**: A new file in Google Drive starts the workflow.\n\n**File Analysis**: Product details are extracted from the uploaded image.\n\n**AI Captioning**: Gemini generates a caption and 5 suggested hashtags.\n\n**Telegram Approval**: The user receives the image + caption + hashtags and chooses to approve, regenerate, or discard.\n\n✅ Approve → The content is posted on Twitter and a confirmation is sent back on Telegram.\n\n🔄 Regenerate → Gemini creates a new caption + hashtags and sends them again for approval.\n\n❌ Discard → The user is notified on Telegram and the workflow ends.\n\n## Requirements\n\n1. Google Drive account\n\n2. Gemini API credentials (LLM access)\n\n3. Telegram bot for approvals + confirmations\n\n4. Twitter Developer Account & API credentials\n\n## Customising this workflow\n\n- Swap Google Drive with Dropbox, Notion, or Airtable as your source.\n\n- Replace Twitter with LinkedIn, Instagram, or multiple channels at once.\n\n- Expand Telegram approval flow to include team voting or multi-step review.",
+        "height": 896,
+        "width": 992
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        544,
+        -1680
+      ],
+      "typeVersion": 1,
+      "id": "5ee71875-8bdc-4b67-8a6c-68f7b4c4130b",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.webViewLink }}",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -224,
+        -560
+      ],
+      "id": "b7ad05f6-6e2a-4446-8e5a-4f25db47f53c",
+      "name": "Product_Img",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "sJQdyi6KBJuEPugK",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7df8de54-ae7b-4e8b-bc96-5df4486bfbb9",
+              "name": "name",
+              "value": "={{ $json.candidates[0].content.parts[0].text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        -560
+      ],
+      "id": "da8e463b-fb76-4ff0-9d66-3cef9be9afec",
+      "name": "Temp_Field"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw= $('Analyze image').first().json.candidates[0].content.parts[0].text;\n\n// remove code fences if present\nconst cleaned = raw.replace(/```json|```/g, \"\").trim();\n\n// parse JSON\nconst parsed = JSON.parse(cleaned);\n\n// wrap in single key\nreturn {\n  output: parsed\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -560
+      ],
+      "id": "b7cc2b40-2e71-42c4-91cd-2cffd36bb240",
+      "name": "Formatting_Block"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.content.parts[0].text;\n\n// remove code fences if present\nconst cleaned = raw.replace(/```json|```/g, \"\").trim();\n\n// parse JSON\nconst parsed = JSON.parse(cleaned);\n\n// wrap in single key\nreturn {\n  output: parsed\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        -624
+      ],
+      "id": "da917fdf-ad46-451b-808d-c72aca5a5560",
+      "name": "Output_Cleaner"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Google Drive Trigger').item.json.webViewLink }}",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1248,
+        -624
+      ],
+      "id": "65dd795d-c099-40b9-bef2-0b07e849bbdd",
+      "name": "Product_Img_1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "sJQdyi6KBJuEPugK",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendPhoto",
+        "chatId": "8259607814",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "Uploaded Photo"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1472,
+        -624
+      ],
+      "id": "bdd0e1c4-2a5f-4423-8610-4a74815bb5e9",
+      "name": "Send_Photo",
+      "webhookId": "2986dec2-1b18-421e-9c88-561ff61d471a",
+      "credentials": {
+        "telegramApi": {
+          "id": "XlRHHnn2TcBwqM5f",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "8259607814",
+        "message": "=📢 Image Caption & Hashtags Generated ✅\n\n🖼️ Caption:{{ $('Output_Cleaner').item.json.output.caption }}\n\n🏷️ Hashtags:{{ $('Output_Cleaner').item.json.output.hashtags }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1696,
+        -624
+      ],
+      "id": "ce801f5f-7bc4-4ff1-a8f8-3da3dcc1e75f",
+      "name": "Ask_For_Approval",
+      "webhookId": "aebad6dd-ff6a-4573-b729-f06aa76699bc",
+      "credentials": {
+        "telegramApi": {
+          "id": "XlRHHnn2TcBwqM5f",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3cc51b44-14da-43d9-8570-589b005b3f6b",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        -624
+      ],
+      "id": "8d6d5354-a999-4323-af58-ac79a9bbc62f",
+      "name": "Condition_Checker"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Google Drive Trigger').item.json.webViewLink }}",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2144,
+        -720
+      ],
+      "id": "bbd7ecd7-1053-4f40-bb8b-b2bae814fd13",
+      "name": "Product_Img2",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "sJQdyi6KBJuEPugK",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "8259607814",
+        "message": "Confirm whether to regenerate or discard the image and stop the process.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Regenerate",
+            "disapproveLabel": "Discard"
+          }
+        },
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2144,
+        -528
+      ],
+      "id": "ff462794-43e7-4411-b0fa-62e8e914fc27",
+      "name": "Regenerate_Discard",
+      "webhookId": "29f4a690-c04e-4cf0-b7ae-b5a9c8502b31",
+      "credentials": {
+        "telegramApi": {
+          "id": "XlRHHnn2TcBwqM5f",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "94fb861c-860c-4a15-95f2-7c851ed9554a",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        -464
+      ],
+      "id": "22a31f1e-955a-4572-a1c0-36e29cae08ba",
+      "name": "Condition_Checker_1"
+    },
+    {
+      "parameters": {
+        "chatId": "8259607814",
+        "text": "✅ Your tweet has been successfully posted!",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2816,
+        -720
+      ],
+      "id": "9a232c21-50a4-4a37-9011-7085ad36bfa0",
+      "name": "Send_Confirmation",
+      "webhookId": "d8bef569-650b-4a21-9aa2-8e175e003f37",
+      "credentials": {
+        "telegramApi": {
+          "id": "XlRHHnn2TcBwqM5f",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "8259607814",
+        "text": "🗑️ The image has been discarded successfully.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2592,
+        -464
+      ],
+      "id": "568bd433-fe2c-4419-8b63-07bdfd6d3df7",
+      "name": "Send_Confirmation1",
+      "webhookId": "d8bef569-650b-4a21-9aa2-8e175e003f37",
+      "credentials": {
+        "telegramApi": {
+          "id": "XlRHHnn2TcBwqM5f",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://upload.twitter.com/1.1/media/upload.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "twitterOAuth1Api",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "media",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2368,
+        -720
+      ],
+      "id": "867b86ec-4366-400a-9830-83418c7c422e",
+      "name": "Request_Media_ID",
+      "credentials": {
+        "twitterOAuth1Api": {
+          "id": "v0Oy6XOVO2zEjeqW",
+          "name": "X OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Request_Media_ID Node\nThis node is used to upload the image to twitter server and this request will return us with a **Media_ID**, which is used to display product image in tweet.",
+        "height": 208,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2304,
+        -960
+      ],
+      "typeVersion": 1,
+      "id": "5b4b11f5-b9d1-4bae-8ac7-4cc864fb5f16",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Product_Img",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Temp_Field",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Output_Cleaner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Tweet": {
+      "main": [
+        [
+          {
+            "node": "Send_Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product_Img": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Temp_Field": {
+      "main": [
+        [
+          {
+            "node": "Formatting_Block",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatting_Block": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Output_Cleaner": {
+      "main": [
+        [
+          {
+            "node": "Product_Img_1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product_Img_1": {
+      "main": [
+        [
+          {
+            "node": "Send_Photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send_Photo": {
+      "main": [
+        [
+          {
+            "node": "Ask_For_Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask_For_Approval": {
+      "main": [
+        [
+          {
+            "node": "Condition_Checker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Condition_Checker": {
+      "main": [
+        [
+          {
+            "node": "Product_Img2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Regenerate_Discard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product_Img2": {
+      "main": [
+        [
+          {
+            "node": "Request_Media_ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Regenerate_Discard": {
+      "main": [
+        [
+          {
+            "node": "Condition_Checker_1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Condition_Checker_1": {
+      "main": [
+        [
+          {
+            "node": "Formatting_Block",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send_Confirmation1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request_Media_ID": {
+      "main": [
+        [
+          {
+            "node": "Create Tweet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3483bc19-d761-416e-a66a-1ac717124076",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3cf03cf248085630c965336067d071bb3528b35e6ad2acfb841a4d314e555f67"
+  },
+  "id": "VRQRmYeZgdhja9Tr",
+  "tags": [
+    {
+      "createdAt": "2025-09-10T10:29:49.604Z",
+      "updatedAt": "2025-09-10T10:29:49.604Z",
+      "id": "LlHwj4AbBF3cwHta",
+      "name": "AI_AGENT"
+    }
+  ]
+}
